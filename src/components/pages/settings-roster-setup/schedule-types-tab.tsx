@@ -165,6 +165,8 @@ export function ScheduleTypesTab({ enabled }: { enabled: boolean }) {
   const [scheduleType, setScheduleType] = React.useState('');
   const [limit, setLimit] = React.useState(PAGE_SIZE);
   const [confirmApply, setConfirmApply] = React.useState(false);
+  const [pendingDeleteUpcoming, setPendingDeleteUpcoming] =
+    React.useState<UpcomingScheduleChange | null>(null);
   const [selectedIds, setSelectedIds] = React.useState<number[]>([]);
   const [assignDialog, setAssignDialog] = React.useState<AssignDialogState>(null);
   const [upcomingRow, setUpcomingRow] = React.useState<ScheduleTypeRow | null>(null);
@@ -324,7 +326,8 @@ export function ScheduleTypesTab({ enabled }: { enabled: boolean }) {
   const visibleIds = visibleRows.map((row) => row.employee_id);
   const allVisibleSelected =
     visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
-  const selectedRows = allRows.filter((row) => selectedIds.includes(row.employee_id));
+  // Bulk actions only include employees that match the current filters.
+  const selectedRows = rows.filter((row) => selectedIds.includes(row.employee_id));
 
   React.useEffect(() => {
     const valid = new Set(allRows.map((row) => row.employee_id));
@@ -344,6 +347,24 @@ export function ScheduleTypesTab({ enabled }: { enabled: boolean }) {
     { value: BRANCH_DEFAULT_VALUE, label: t('useBranchDefault') },
     ...toShiftOptions(branchShiftsQuery.data),
   ];
+  const assignShiftIsValid =
+    assignShiftValue === BRANCH_DEFAULT_VALUE ||
+    shiftSelectOptions.some((option) => option.value === assignShiftValue);
+
+  React.useEffect(() => {
+    if (!assignDialog || branchShiftsQuery.isLoading || branchShiftsQuery.isError) return;
+    if (assignShiftValue === BRANCH_DEFAULT_VALUE) return;
+    const allowed = new Set(toShiftOptions(branchShiftsQuery.data).map((s) => s.value));
+    if (!allowed.has(assignShiftValue)) {
+      setAssignShiftValue(BRANCH_DEFAULT_VALUE);
+    }
+  }, [
+    assignDialog,
+    assignShiftValue,
+    branchShiftsQuery.data,
+    branchShiftsQuery.isError,
+    branchShiftsQuery.isLoading,
+  ]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -717,6 +738,7 @@ export function ScheduleTypesTab({ enabled }: { enabled: boolean }) {
               disabled={
                 assignMutation.isPending ||
                 !assignEffectiveFrom ||
+                !assignShiftIsValid ||
                 branchShiftsQuery.isLoading ||
                 (assignBranchIds.length > 0 && branchShiftsQuery.isError)
               }
@@ -757,10 +779,11 @@ export function ScheduleTypesTab({ enabled }: { enabled: boolean }) {
                     <TableCell>{item.effective_from}</TableCell>
                     <TableCell>{typeLabel(item.schedule_type)}</TableCell>
                     <TableCell>
-                      {item.default_shift_name ??
-                        t('branchDefaultShift', {
-                          name: upcomingRow?.branch_default_shift_name ?? '—',
-                        })}
+                      {item.default_shift_id != null
+                        ? (item.default_shift_name ?? `#${item.default_shift_id}`)
+                        : t('branchDefaultShift', {
+                            name: upcomingRow?.branch_default_shift_name ?? '—',
+                          })}
                     </TableCell>
                     {canEdit ? (
                       <TableCell className="text-right">
@@ -768,7 +791,7 @@ export function ScheduleTypesTab({ enabled }: { enabled: boolean }) {
                           size="sm"
                           variant="ghost"
                           disabled={deleteUpcomingMutation.isPending}
-                          onClick={() => deleteUpcomingMutation.mutate(item)}
+                          onClick={() => setPendingDeleteUpcoming(item)}
                         >
                           {t('deleteUpcoming')}
                         </Button>
@@ -789,6 +812,40 @@ export function ScheduleTypesTab({ enabled }: { enabled: boolean }) {
           <DialogFooter>
             <Button variant="outline" onClick={() => setUpcomingRow(null)}>
               {t('cancel')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(pendingDeleteUpcoming)}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteUpcoming(null);
+        }}
+      >
+        <DialogContent className="max-w-md bg-white">
+          <DialogHeader>
+            <DialogTitle>{t('deleteUpcomingTitle')}</DialogTitle>
+            <DialogDescription>
+              {t('deleteUpcomingConfirm', {
+                date: pendingDeleteUpcoming?.effective_from ?? '—',
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingDeleteUpcoming(null)}>
+              {t('cancel')}
+            </Button>
+            <Button
+              disabled={deleteUpcomingMutation.isPending || !pendingDeleteUpcoming}
+              onClick={() => {
+                if (!pendingDeleteUpcoming) return;
+                deleteUpcomingMutation.mutate(pendingDeleteUpcoming, {
+                  onSettled: () => setPendingDeleteUpcoming(null),
+                });
+              }}
+            >
+              {t('deleteUpcoming')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import dayjs from 'dayjs';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import { CircleHelp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SearchableSelect } from '@/components/ui/combobox';
@@ -27,6 +28,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { Can } from '@/components/auth/can';
 import { todayInIndonesiaTimezone } from '@/lib/indonesia-timezone';
 import {
@@ -159,10 +165,27 @@ export default function SettingsUnresolvedPunches() {
   }, [pagination]);
 
   const reasonLabel = (value: string | null | undefined) => {
-    if (value === 'no_roster') return t('reasonNoRoster');
-    if (value === 'outside_window') return t('reasonOutsideWindow');
-    if (value === 'ambiguous') return t('reasonAmbiguous');
-    return value ?? '—';
+    if (!value) return '—';
+    switch (value) {
+      case 'no_roster':
+        return t('reasonNoRoster');
+      case 'outside_window':
+        return t('reasonOutsideWindow');
+      case 'ambiguous':
+        return t('reasonAmbiguous');
+      case 'unpaired':
+        return t('reasonUnpaired');
+      case 'off_pattern':
+        return t('reasonOffPattern');
+      case 'missing_out':
+        return t('reasonMissingOut');
+      case 'too_many_shifts':
+        return t('reasonTooManyShifts');
+      case 'excluded_branch':
+        return t('reasonExcludedBranch');
+      default:
+        return value;
+    }
   };
 
   return (
@@ -235,7 +258,28 @@ export default function SettingsUnresolvedPunches() {
               <TableHead>{t('employee')}</TableHead>
               <TableHead>{t('branch')}</TableHead>
               <TableHead>{t('punchedAt')}</TableHead>
-              <TableHead>{t('reason')}</TableHead>
+              <TableHead>
+                <span className="inline-flex items-center gap-1.5">
+                  {t('reason')}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex shrink-0 rounded-full text-text-secondary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        aria-label={t('reasonHelpLabel')}
+                      >
+                        <CircleHelp className="size-3.5" aria-hidden />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="top"
+                      className="max-w-sm whitespace-pre-line text-left leading-relaxed"
+                    >
+                      {t('reasonHelp')}
+                    </TooltipContent>
+                  </Tooltip>
+                </span>
+              </TableHead>
               <TableHead>{t('daysPending')}</TableHead>
               <TableHead className="text-right">{t('actions')}</TableHead>
             </TableRow>
