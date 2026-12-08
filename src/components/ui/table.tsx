@@ -3,19 +3,19 @@
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
-import { ScrollArea, ScrollBar } from "./scroll-area";
 
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <ScrollArea className="overflow-contain grid h-full w-full grid-cols-1">
+    <div
+      data-slot="table-container"
+      className="relative w-full overflow-x-auto"
+    >
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
         {...props}
       />
-      <ScrollBar orientation="horizontal" />
-      <ScrollBar orientation="vertical" />
-    </ScrollArea>
+    </div>
   );
 }
 

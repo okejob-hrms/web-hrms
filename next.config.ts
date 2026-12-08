@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   // Webpack `next build --webpack` fails on Next 16.2+ with Nextra MDX
   // (`export const metadata` from a client-wrapped page). Production builds
   // use Turbopack (`next build`). postbuild still copies Nextra standalone deps.
+  experimental: {
+    agentUpgrade: 'security',
+  },
   devIndicators: false,
   pageExtensions: ['ts', 'tsx', 'js', 'jsx', 'md', 'mdx'],
   // Nextra Layout is often left as a traced package (not fully bundled). In Docker
